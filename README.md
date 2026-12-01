@@ -61,6 +61,28 @@ The plugin has two implementation paths:
 
 The included workout flow is only an example helper built on top of the generic SVG abstraction.
 
+## Compatibility
+
+| Plugin version | Capacitor compatibility | Maintained |
+| -------------- | ----------------------- | ---------- |
+| v9.\*.\*       | v9.\*.\*                | ✅          |
+| v8.\*.\*       | v8.\*.\*                | On demand   |
+
+> **Note:** The major version of this plugin follows the major version of Capacitor. Use the version that matches your Capacitor installation (for example, plugin v9 for Capacitor 9).
+
+## Migrating from v8 to v9
+
+v9 of `@capgo/capacitor-widget-kit` targets Capacitor 9. Update Capacitor and this plugin together, then sync the native projects:
+
+```bash
+npm install @capacitor/core@^9.0.0 @capacitor/cli@^9.0.0 @capacitor/ios@^9.0.0 @capacitor/android@^9.0.0 @capgo/capacitor-widget-kit@^9.0.0
+npx cap sync
+```
+
+Capacitor 9 needs Node.js 24+, iOS 16+ (Xcode 27) and Android minSdk 26 / compileSdk 37. Follow the official [Capacitor 9 update guide](https://capacitorjs.com/docs/updating/9-0) for the app side changes.
+
+No plugin API was removed: the JavaScript API of v9 is the same as v8.
+
 ## Install
 
 You can use our AI-Assisted Setup to install the plugin. Add the Capgo skills to your AI tool using the following command:
@@ -86,7 +108,7 @@ bunx cap sync android
 ## iOS Requirements
 
 - Add a Widget Extension target for Home Screen / SpringBoard widgets.
-- Xcode 26 or later (the Capacitor 8 baseline). The built-in SVG renderer depends on SwiftDraw, which needs a Swift 6 toolchain through both SwiftPM and CocoaPods.
+- Xcode 27 or later (the Capacitor 9 baseline). The built-in SVG renderer depends on SwiftDraw, which needs a Swift 6 toolchain through both SwiftPM and CocoaPods.
 - iOS 17+ is recommended for interactive Home Screen widget and Live Activity buttons.
 - Add `NSSupportsLiveActivities` to the app `Info.plist` when using ActivityKit.
 - Add the same App Group to the app target and the widget extension target.

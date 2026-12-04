@@ -1,8 +1,17 @@
 import Foundation
 
 /// Derives a VoiceOver label for a rasterized template. The bitmap hides the SVG's text from accessibility,
-/// so this reads the root `<title>` (a direct child of `<svg>`) when present, otherwise the rendered `<text>`
-/// content in document order. Markup that does not parse as XML gets no label and is treated as decorative.
+/// so this reads the root `<title>` (a direct child of `<svg>`) when present, otherwise the text that
+/// `CapgoTemplateSvgRenderer` actually draws, in document order. Markup that does not parse as XML gets no
+/// label and is treated as decorative.
+///
+/// The text rules mirror SwiftDraw 0.29, which rasterizes the templates:
+/// - a `<text>` is drawn only when every ancestor is `svg`, `g`, `a` or `switch`, and inside a `switch`
+///   only its first child element is drawn (`defs`, `symbol`, `clipPath`, `mask`, `pattern`, `marker`,
+///   `title`, `desc`, `metadata` and unknown elements never draw their text);
+/// - a `<text>` draws its own character data, or, when that is blank, its first `<tspan>`; other tspans
+///   are not drawn;
+/// - `display` and `visibility` are not applied to text, so they do not hide it from the label either.
 enum CapgoTemplateSvgAccessibility {
     static func label(for svg: String) -> String? {
         guard let data = svg.data(using: .utf8) else {
@@ -23,23 +32,34 @@ enum CapgoTemplateSvgAccessibility {
     }
 }
 
-/// SAX delegate that collects the root title and the character data of rendered text elements.
+/// SAX delegate that collects the root title and the text the renderer draws.
 private final class LabelCollector: NSObject, XMLParserDelegate {
-    /// Elements whose subtree is never rendered as visible text.
-    private static let hiddenElements: Set<String> = [
-        "defs", "symbol", "clipPath", "mask", "pattern", "marker", "title", "desc", "metadata"
-    ]
+    /// Containers whose children the renderer draws.
+    private static let drawingContainers: Set<String> = ["svg", "g", "a", "switch"]
+
+    private struct Frame {
+        let name: String
+        /// Whether this element's child elements are drawn.
+        let drawsChildren: Bool
+        var childElementCount = 0
+    }
+
+    private struct TextCapture {
+        let depth: Int
+        var ownText = ""
+        /// Depth of the first tspan while it is open.
+        var firstTspanDepth: Int?
+        var firstTspanText = ""
+        var sawTspan = false
+    }
 
     private(set) var rootTitle: String?
     private(set) var texts: [String] = []
 
-    private var depth = 0
-    /// Effective `visibility` of each open element, innermost last.
-    private var visibleStack: [Bool] = []
-    /// Depth of the outermost non-rendered element currently open, if any.
-    private var hiddenDepth: Int?
-    private var titleCapture: (depth: Int, buffer: String)?
-    private var textCapture: (depth: Int, buffer: String)?
+    private var frames: [Frame] = []
+    private var titleDepth: Int?
+    private var titleText = ""
+    private var textCapture: TextCapture?
 
     func parser(
         _ parser: XMLParser,
@@ -49,33 +69,29 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
         attributes attributeDict: [String: String] = [:]
     ) {
         let name = localName(elementName)
-        // `visibility` inherits, and a descendant may set it back to `visible`.
-        let inheritedVisible = visibleStack.last ?? true
-        switch property("visibility", in: attributeDict) {
-        case "hidden", "collapse":
-            visibleStack.append(false)
-        case "visible":
-            visibleStack.append(true)
-        default:
-            visibleStack.append(inheritedVisible)
+        let depth = frames.count
+        var drawn = true
+        if let parentIndex = frames.indices.last {
+            let parent = frames[parentIndex]
+            drawn = parent.drawsChildren && (parent.name != "switch" || parent.childElementCount == 0)
+            frames[parentIndex].childElementCount += 1
+        } else {
+            drawn = name == "svg"
         }
-        defer { depth += 1 }
-        guard hiddenDepth == nil else {
-            return
+
+        if var capture = textCapture {
+            if name == "tspan", depth == capture.depth + 1, !capture.sawTspan {
+                capture.sawTspan = true
+                capture.firstTspanDepth = depth
+            }
+            textCapture = capture
+        } else if name == "title", depth == 1, rootTitle == nil, titleDepth == nil {
+            titleDepth = depth
+        } else if name == "text", drawn {
+            textCapture = TextCapture(depth: depth)
         }
-        // The root <svg> opens at depth 0, so its direct children open at depth 1.
-        if name == "title", depth == 1, rootTitle == nil, titleCapture == nil, textCapture == nil {
-            titleCapture = (depth, "")
-            return
-        }
-        let isDisplayNone = property("display", in: attributeDict) == "none"
-        if Self.hiddenElements.contains(name) || isDisplayNone {
-            hiddenDepth = depth
-            return
-        }
-        if name == "text", textCapture == nil {
-            textCapture = (depth, "")
-        }
+
+        frames.append(Frame(name: name, drawsChildren: drawn && Self.drawingContainers.contains(name)))
     }
 
     func parser(
@@ -84,16 +100,18 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
         namespaceURI: String?,
         qualifiedName qName: String?
     ) {
-        depth -= 1
-        _ = visibleStack.popLast()
-        if hiddenDepth == depth {
-            hiddenDepth = nil
-        } else if let capture = titleCapture, capture.depth == depth {
-            rootTitle = collapseWhitespace(capture.buffer)
-            titleCapture = nil
+        _ = frames.popLast()
+        let depth = frames.count
+        if titleDepth == depth {
+            rootTitle = collapseWhitespace(titleText)
+            titleDepth = nil
         } else if let capture = textCapture, capture.depth == depth {
-            texts.append(collapseWhitespace(capture.buffer))
+            let own = collapseWhitespace(capture.ownText)
+            texts.append(own.isEmpty ? collapseWhitespace(capture.firstTspanText) : own)
             textCapture = nil
+        } else if textCapture?.firstTspanDepth == depth {
+            // Later tspans open at the same depth and are not drawn.
+            textCapture?.firstTspanDepth = nil
         }
     }
 
@@ -105,32 +123,16 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
         append(String(data: CDATABlock, encoding: .utf8) ?? "")
     }
 
+    /// Character data belongs to the innermost open element only, as in SwiftDraw's DOM parser.
     private func append(_ string: String) {
-        // Character data belongs to the innermost open element.
-        guard hiddenDepth == nil, visibleStack.last ?? true else {
-            return
+        let innermost = frames.count - 1
+        if titleDepth == innermost {
+            titleText += string
+        } else if textCapture?.depth == innermost {
+            textCapture?.ownText += string
+        } else if let tspanDepth = textCapture?.firstTspanDepth, tspanDepth == innermost {
+            textCapture?.firstTspanText += string
         }
-        if titleCapture != nil {
-            titleCapture?.buffer += string
-        } else if textCapture != nil {
-            textCapture?.buffer += string
-        }
-    }
-
-    /// Effective value of a presentation property: an inline `style` declaration takes precedence over
-    /// the attribute of the same name.
-    private func property(_ name: String, in attributes: [String: String]) -> String? {
-        let declarations = (attributes["style"] ?? "").split(separator: ";")
-        for declaration in declarations.reversed() {
-            let parts = declaration.split(separator: ":", maxSplits: 1)
-            guard parts.count == 2,
-                  parts[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name else {
-                continue
-            }
-            let value = parts[1].replacingOccurrences(of: "!important", with: "")
-            return value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        }
-        return attributes[name]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     private func localName(_ name: String) -> String {

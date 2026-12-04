@@ -34,6 +34,8 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
     private(set) var texts: [String] = []
 
     private var depth = 0
+    /// Effective `visibility` of each open element, innermost last.
+    private var visibleStack: [Bool] = []
     /// Depth of the outermost non-rendered element currently open, if any.
     private var hiddenDepth: Int?
     private var titleCapture: (depth: Int, buffer: String)?
@@ -47,6 +49,16 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
         attributes attributeDict: [String: String] = [:]
     ) {
         let name = localName(elementName)
+        // `visibility` inherits, and a descendant may set it back to `visible`.
+        let inheritedVisible = visibleStack.last ?? true
+        switch property("visibility", in: attributeDict) {
+        case "hidden", "collapse":
+            visibleStack.append(false)
+        case "visible":
+            visibleStack.append(true)
+        default:
+            visibleStack.append(inheritedVisible)
+        }
         defer { depth += 1 }
         guard hiddenDepth == nil else {
             return
@@ -56,7 +68,7 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
             titleCapture = (depth, "")
             return
         }
-        let isDisplayNone = attributeDict["display"]?.trimmingCharacters(in: .whitespaces) == "none"
+        let isDisplayNone = property("display", in: attributeDict) == "none"
         if Self.hiddenElements.contains(name) || isDisplayNone {
             hiddenDepth = depth
             return
@@ -73,6 +85,7 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
         qualifiedName qName: String?
     ) {
         depth -= 1
+        _ = visibleStack.popLast()
         if hiddenDepth == depth {
             hiddenDepth = nil
         } else if let capture = titleCapture, capture.depth == depth {
@@ -93,7 +106,8 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
     }
 
     private func append(_ string: String) {
-        guard hiddenDepth == nil else {
+        // Character data belongs to the innermost open element.
+        guard hiddenDepth == nil, visibleStack.last ?? true else {
             return
         }
         if titleCapture != nil {
@@ -101,6 +115,22 @@ private final class LabelCollector: NSObject, XMLParserDelegate {
         } else if textCapture != nil {
             textCapture?.buffer += string
         }
+    }
+
+    /// Effective value of a presentation property: an inline `style` declaration takes precedence over
+    /// the attribute of the same name.
+    private func property(_ name: String, in attributes: [String: String]) -> String? {
+        let declarations = (attributes["style"] ?? "").split(separator: ";")
+        for declaration in declarations.reversed() {
+            let parts = declaration.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2,
+                  parts[0].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name else {
+                continue
+            }
+            let value = parts[1].replacingOccurrences(of: "!important", with: "")
+            return value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        return attributes[name]?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     private func localName(_ name: String) -> String {

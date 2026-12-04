@@ -189,6 +189,64 @@ enum CapgoTemplateSvgFontNormalizer {
     }
 }
 
+/// Derives a VoiceOver label for a rasterized template. The bitmap hides the SVG's text from accessibility,
+/// so this reads the root `<title>` when present, otherwise the visible `<text>` content in document order.
+enum CapgoTemplateSvgAccessibility {
+    // swiftlint:disable force_try
+    private static let titlePattern = try! NSRegularExpression(pattern: #"<title(?:\s[^>]*)?>([\s\S]*?)</title>"#)
+    private static let textPattern = try! NSRegularExpression(pattern: #"<text(?:\s[^>]*)?>([\s\S]*?)</text>"#)
+    private static let tagPattern = try! NSRegularExpression(pattern: #"<[^>]*>"#)
+    private static let numericEntityPattern = try! NSRegularExpression(pattern: #"&#(x?)([0-9A-Fa-f]+);"#)
+    // swiftlint:enable force_try
+
+    static func label(for svg: String) -> String? {
+        if let title = matches(of: titlePattern, in: svg).first, !title.isEmpty {
+            return title
+        }
+        let texts = matches(of: textPattern, in: svg).filter { !$0.isEmpty }
+        return texts.isEmpty ? nil : texts.joined(separator: ", ")
+    }
+
+    private static func matches(of pattern: NSRegularExpression, in svg: String) -> [String] {
+        let source = svg as NSString
+        return pattern.matches(in: svg, range: NSRange(location: 0, length: source.length)).map { match in
+            clean(source.substring(with: match.range(at: 1)))
+        }
+    }
+
+    private static func clean(_ fragment: String) -> String {
+        let withoutTags = tagPattern.stringByReplacingMatches(
+            in: fragment,
+            range: NSRange(location: 0, length: (fragment as NSString).length),
+            withTemplate: " "
+        )
+        let collapsed = decodeEntities(withoutTags)
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return collapsed
+    }
+
+    private static func decodeEntities(_ text: String) -> String {
+        var result = text
+        let source = result as NSString
+        for match in numericEntityPattern.matches(in: result, range: NSRange(location: 0, length: source.length)).reversed() {
+            let isHex = match.range(at: 1).length > 0
+            let digits = source.substring(with: match.range(at: 2))
+            guard let value = UInt32(digits, radix: isHex ? 16 : 10), let scalar = Unicode.Scalar(value) else {
+                continue
+            }
+            result = (result as NSString).replacingCharacters(in: match.range, with: String(Character(scalar)))
+        }
+        return result
+            .replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&apos;", with: "'")
+            .replacingOccurrences(of: "&amp;", with: "&")
+    }
+}
+
 /// SwiftUI view that renders resolved template SVG markup in Home Screen widgets,
 /// Live Activities, and in-app previews.
 @available(iOS 16.0, *)
@@ -210,9 +268,12 @@ public struct CapgoTemplateSvgView<Fallback: View>: View {
     public var body: some View {
         GeometryReader { proxy in
             if let image = CapgoTemplateSvgRenderer.render(svg: svg, size: proxy.size, scale: displayScale) {
+                let label = CapgoTemplateSvgAccessibility.label(for: svg)
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                    .accessibilityLabel(Text(label ?? ""))
+                    .accessibilityHidden(label == nil)
             } else {
                 fallback()
                     .frame(width: proxy.size.width, height: proxy.size.height)

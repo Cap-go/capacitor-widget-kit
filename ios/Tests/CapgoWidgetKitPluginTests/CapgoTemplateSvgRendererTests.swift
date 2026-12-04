@@ -10,6 +10,32 @@ final class CapgoTemplateSvgRendererTests: XCTestCase {
     </svg>
     """
 
+    func testAccessibilityLabelPrefersTitle() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg"><title>Rest  timer</title>\
+        <text x="0" y="10">1:30</text></svg>
+        """
+
+        XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "Rest timer")
+    }
+
+    func testAccessibilityLabelJoinsVisibleTextAndDecodesEntities() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg">\
+        <text x="0" y="10" font-weight="700">Bench <tspan>press</tspan></text>\
+        <text x="0" y="30">Set 2 &amp; 3 &#8212; Pr&#xE9;cis</text></svg>
+        """
+
+        XCTAssertEqual(
+            CapgoTemplateSvgAccessibility.label(for: svg),
+            "Bench press, Set 2 & 3 \u{2014} 80\u{202F}kg"
+        )
+    }
+
+    func testAccessibilityLabelIsNilWithoutText() {
+        XCTAssertNil(CapgoTemplateSvgAccessibility.label(for: redBar))
+    }
+
     func testRendersSvgMarkupAtRequestedSize() throws {
         let image = try XCTUnwrap(
             CapgoTemplateSvgRenderer.render(svg: redBar, size: CGSize(width: 200, height: 80), scale: 1)

@@ -14,6 +14,10 @@ public struct CapgoWorkoutLiveActivityWidget: Widget {
                 contentState: context.state,
                 displayContext: .lockScreen
             )
+            // The card is drawn on black in both appearances; match the system background and
+            // dismiss button tint so light mode does not show a pale rim or a dark-on-dark control.
+            .activityBackgroundTint(Color.black)
+            .activitySystemActionForegroundColor(Color.white)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -129,7 +133,7 @@ private struct WorkoutLiveActivityView: View {
                                 if let subtitle = currentExercise?.subtitle, !subtitle.isEmpty {
                                     Text(subtitle)
                                         .font(.subheadline)
-                                        .foregroundStyle(.white.opacity(0.55))
+                                        .foregroundStyle(.white.opacity(0.7))
                                         .lineLimit(1)
                                 }
 
@@ -183,6 +187,7 @@ private struct CompletedWorkoutView: View {
             Image(systemName: "checkmark")
                 .font(.system(size: 48, weight: .bold))
                 .foregroundStyle(Color.capgoMint)
+                .accessibilityHidden(true)
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -252,6 +257,8 @@ private struct WorkoutExerciseThumbnail: View {
         }
         .frame(width: 56, height: 56)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // Decorative: the exercise title next to it already names the exercise.
+        .accessibilityHidden(true)
     }
 }
 #endif

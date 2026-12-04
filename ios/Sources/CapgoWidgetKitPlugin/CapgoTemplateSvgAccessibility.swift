@@ -1,121 +1,115 @@
 import Foundation
 
 /// Derives a VoiceOver label for a rasterized template. The bitmap hides the SVG's text from accessibility,
-/// so this reads the root `<title>` (a direct child of `<svg>`) when present, otherwise the visible `<text>`
-/// content in document order. Comments are ignored, and character references are decoded once.
+/// so this reads the root `<title>` (a direct child of `<svg>`) when present, otherwise the rendered `<text>`
+/// content in document order. Markup that does not parse as XML gets no label and is treated as decorative.
 enum CapgoTemplateSvgAccessibility {
-    // swiftlint:disable force_try
-    private static let commentPattern = try! NSRegularExpression(pattern: #"<!--[\s\S]*?-->"#)
-    // Group 1: CDATA content. Groups 2-4: closing slash, element name, attributes.
-    private static let tokenPattern = try! NSRegularExpression(
-        pattern: #"<!\[CDATA\[([\s\S]*?)\]\]>|<[?!][^>]*>|<(/?)([A-Za-z][\w:.-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>"#
-    )
-    private static let referencePattern = try! NSRegularExpression(pattern: #"&(#[xX][0-9A-Fa-f]+|#[0-9]+|lt|gt|amp|quot|apos);"#)
-    // swiftlint:enable force_try
-
-    /// Element whose character data is being collected, and the depth it opened at.
-    private struct Capture {
-        let name: String
-        let depth: Int
-        var buffer = ""
-    }
-
-    private static let namedReferences = ["lt": "<", "gt": ">", "amp": "&", "quot": "\"", "apos": "'"]
-
     static func label(for svg: String) -> String? {
-        let (title, texts) = extract(from: svg)
-        if let title, !title.isEmpty {
+        guard let data = svg.data(using: .utf8) else {
+            return nil
+        }
+        let collector = LabelCollector()
+        let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = collector
+        guard parser.parse() else {
+            return nil
+        }
+        if let title = collector.rootTitle, !title.isEmpty {
             return title
         }
-        let visible = texts.filter { !$0.isEmpty }
-        return visible.isEmpty ? nil : visible.joined(separator: ", ")
+        let texts = collector.texts.filter { !$0.isEmpty }
+        return texts.isEmpty ? nil : texts.joined(separator: ", ")
     }
+}
 
-    /// Walks the markup once, tracking element depth, to find the root title and every `<text>` element.
-    private static func extract(from svg: String) -> (title: String?, texts: [String]) {
-        let markup = commentPattern.stringByReplacingMatches(
-            in: svg,
-            range: NSRange(location: 0, length: (svg as NSString).length),
-            withTemplate: ""
-        )
-        let source = markup as NSString
-        var depth = 0
-        var cursor = 0
-        var title: String?
-        var texts: [String] = []
-        var capture: Capture?
+/// SAX delegate that collects the root title and the character data of rendered text elements.
+private final class LabelCollector: NSObject, XMLParserDelegate {
+    /// Elements whose subtree is never rendered as visible text.
+    private static let hiddenElements: Set<String> = [
+        "defs", "symbol", "clipPath", "mask", "pattern", "marker", "title", "desc", "metadata"
+    ]
 
-        for match in tokenPattern.matches(in: markup, range: NSRange(location: 0, length: source.length)) {
-            let between = source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-            cursor = match.range.location + match.range.length
-            capture?.buffer += decodeReferences(between)
+    private(set) var rootTitle: String?
+    private(set) var texts: [String] = []
 
-            if match.range(at: 1).location != NSNotFound {
-                capture?.buffer += source.substring(with: match.range(at: 1))
-                continue
-            }
-            guard match.range(at: 3).location != NSNotFound else {
-                continue
-            }
-            let name = source.substring(with: match.range(at: 3))
-            let isClosing = match.range(at: 2).length > 0
-            let isSelfClosing = source.substring(with: match.range(at: 4)).hasSuffix("/")
+    private var depth = 0
+    /// Depth of the outermost non-rendered element currently open, if any.
+    private var hiddenDepth: Int?
+    private var titleCapture: (depth: Int, buffer: String)?
+    private var textCapture: (depth: Int, buffer: String)?
 
-            if isClosing {
-                depth -= 1
-                if let current = capture, current.depth == depth, current.name == name {
-                    let cleaned = collapseWhitespace(current.buffer)
-                    if name == "title" {
-                        title = title ?? cleaned
-                    } else {
-                        texts.append(cleaned)
-                    }
-                    capture = nil
-                }
-                continue
-            }
-            if isSelfClosing {
-                continue
-            }
-            // The root <svg> sits at depth 0, so its direct children open at depth 1.
-            if capture == nil, name == "text" || (name == "title" && depth == 1) {
-                capture = Capture(name: name, depth: depth)
-            }
-            depth += 1
+    func parser(
+        _ parser: XMLParser,
+        didStartElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?,
+        attributes attributeDict: [String: String] = [:]
+    ) {
+        let name = localName(elementName)
+        defer { depth += 1 }
+        guard hiddenDepth == nil else {
+            return
         }
-        return (title, texts)
+        // The root <svg> opens at depth 0, so its direct children open at depth 1.
+        if name == "title", depth == 1, rootTitle == nil, titleCapture == nil, textCapture == nil {
+            titleCapture = (depth, "")
+            return
+        }
+        let isDisplayNone = attributeDict["display"]?.trimmingCharacters(in: .whitespaces) == "none"
+        if Self.hiddenElements.contains(name) || isDisplayNone {
+            hiddenDepth = depth
+            return
+        }
+        if name == "text", textCapture == nil {
+            textCapture = (depth, "")
+        }
     }
 
-    private static func collapseWhitespace(_ text: String) -> String {
+    func parser(
+        _ parser: XMLParser,
+        didEndElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?
+    ) {
+        depth -= 1
+        if hiddenDepth == depth {
+            hiddenDepth = nil
+        } else if let capture = titleCapture, capture.depth == depth {
+            rootTitle = collapseWhitespace(capture.buffer)
+            titleCapture = nil
+        } else if let capture = textCapture, capture.depth == depth {
+            texts.append(collapseWhitespace(capture.buffer))
+            textCapture = nil
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        append(string)
+    }
+
+    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+        append(String(data: CDATABlock, encoding: .utf8) ?? "")
+    }
+
+    private func append(_ string: String) {
+        guard hiddenDepth == nil else {
+            return
+        }
+        if titleCapture != nil {
+            titleCapture?.buffer += string
+        } else if textCapture != nil {
+            textCapture?.buffer += string
+        }
+    }
+
+    private func localName(_ name: String) -> String {
+        name.split(separator: ":").last.map(String.init) ?? name
+    }
+
+    private func collapseWhitespace(_ text: String) -> String {
         text.components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
             .joined(separator: " ")
-    }
-
-    /// Decodes numeric and the five predefined XML references in a single pass, so `&#38;lt;` stays `&lt;`.
-    private static func decodeReferences(_ text: String) -> String {
-        let source = text as NSString
-        var result = ""
-        var cursor = 0
-        for match in referencePattern.matches(in: text, range: NSRange(location: 0, length: source.length)) {
-            result += source.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-            cursor = match.range.location + match.range.length
-            let reference = source.substring(with: match.range(at: 1))
-            result += decode(reference) ?? source.substring(with: match.range)
-        }
-        result += source.substring(from: cursor)
-        return result
-    }
-
-    private static func decode(_ reference: String) -> String? {
-        if let named = namedReferences[reference] {
-            return named
-        }
-        let isHex = reference.hasPrefix("#x") || reference.hasPrefix("#X")
-        let digits = reference.dropFirst(isHex ? 2 : 1)
-        guard let value = UInt32(digits, radix: isHex ? 16 : 10), let scalar = Unicode.Scalar(value) else {
-            return nil
-        }
-        return String(Character(scalar))
     }
 }

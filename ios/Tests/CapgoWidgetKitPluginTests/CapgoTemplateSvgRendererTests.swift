@@ -51,6 +51,42 @@ final class CapgoTemplateSvgRendererTests: XCTestCase {
         XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "Rest, &lt; < a&amp;b")
     }
 
+    func testAccessibilityLabelKeepsCommentLikeCdataText() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg"><text x="0" y="10"><![CDATA[<!--Ready-->]]></text></svg>
+        """
+
+        XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "<!--Ready-->")
+    }
+
+    func testAccessibilityLabelSkipsTitleAndDescInsideText() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg">\
+        <text x="0" y="10">Ready<title>Tooltip</title><desc>Details</desc><tspan>!</tspan></text></svg>
+        """
+
+        XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "Ready!")
+    }
+
+    func testAccessibilityLabelSkipsNonRenderedText() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg">\
+        <defs><text id="unused">Draft</text></defs>\
+        <symbol id="s"><text>Symbol</text></symbol>\
+        <clipPath id="c"><text>Clip</text></clipPath>\
+        <mask id="m"><text>Mask</text></mask>\
+        <metadata><text>Meta</text></metadata>\
+        <g display="none"><text>Hidden</text></g>\
+        <text x="0" y="10">Ready</text></svg>
+        """
+
+        XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "Ready")
+    }
+
+    func testAccessibilityLabelIsNilForMalformedMarkup() {
+        XCTAssertNil(CapgoTemplateSvgAccessibility.label(for: "<svg><text>Ready</svg>"))
+    }
+
     func testAccessibilityLabelIsNilWithoutText() {
         XCTAssertNil(CapgoTemplateSvgAccessibility.label(for: redBar))
     }

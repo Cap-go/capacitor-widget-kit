@@ -28,8 +28,27 @@ final class CapgoTemplateSvgRendererTests: XCTestCase {
 
         XCTAssertEqual(
             CapgoTemplateSvgAccessibility.label(for: svg),
-            "Bench press, Set 2 & 3 \u{2014} 80\u{202F}kg"
+            "Bench press, Set 2 & 3 \u{2014} Pr\u{E9}cis"
         )
+    }
+
+    func testAccessibilityLabelIgnoresNestedTitlesAndComments() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg"><g><title>Icon</title></g>\
+        <!-- <text>Draft</text> --><text x="0" y="10">Ready</text></svg>
+        """
+
+        XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "Ready")
+    }
+
+    func testAccessibilityLabelKeepsAdjacentTextAndDecodesReferencesOnce() {
+        let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg">\
+        <text x="0" y="10">Re<tspan>st</tspan></text>\
+        <text x="0" y="30">&#38;lt; &lt; <![CDATA[a&amp;b]]></text></svg>
+        """
+
+        XCTAssertEqual(CapgoTemplateSvgAccessibility.label(for: svg), "Rest, &lt; < a&amp;b")
     }
 
     func testAccessibilityLabelIsNilWithoutText() {

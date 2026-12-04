@@ -40,8 +40,8 @@ struct WorkoutTimerLabel: View {
                 .font(.system(.title3, design: .rounded).weight(.bold))
         }
         .foregroundStyle(Color.capgoMint)
+        // The icon is hidden, so VoiceOver reads the live countdown itself.
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Rest timer"))
     }
 }
 
@@ -173,7 +173,6 @@ struct WorkoutDynamicIslandTrailingView: View {
             if let timer = session?.activeTimer(now: timeline.date) {
                 WorkoutCountdownText(timer: timer, now: timeline.date)
                     .foregroundStyle(Color.capgoMint)
-                    .accessibilityLabel(Text("Rest timer"))
             } else if contentState.isComplete {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.capgoMint)
@@ -257,7 +256,6 @@ struct WorkoutCompactTrailingView: View {
                 WorkoutCountdownText(timer: timer, now: timeline.date)
                     .font(.caption2)
                     .frame(maxWidth: 44)
-                    .accessibilityLabel(Text("Rest timer"))
             }
         }
     }

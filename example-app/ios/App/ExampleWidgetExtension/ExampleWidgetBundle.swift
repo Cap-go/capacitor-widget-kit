@@ -23,6 +23,9 @@ struct ExampleTemplateHomeWidget: Widget {
             CapgoTemplateHomeWidgetView(entry: entry) {
                 ExampleTemplateSurfaceCard(layout: nil)
             }
+            // Without a container background iOS 17+ paints the widget white around the
+            // aspect-fit template, which shows as bars on wide or tall widget cells.
+            .exampleWidgetBackground()
         }
         .configurationDisplayName("Capgo Template")
         .description("Home Screen widget rendered from the shared Capgo SVG template store.")
@@ -74,6 +77,19 @@ struct ExampleTemplateLiveActivityWidget: Widget {
     }
 }
 
+private extension View {
+    @ViewBuilder
+    func exampleWidgetBackground() -> some View {
+        if #available(iOSApplicationExtension 17.0, *) {
+            containerBackground(for: .widget) {
+                Color.black
+            }
+        } else {
+            background(Color.black)
+        }
+    }
+}
+
 @available(iOS 16.2, *)
 private struct ExampleTemplateSurfaceCard: View {
     let layout: CapgoResolvedTemplateLayout?
@@ -111,10 +127,13 @@ private struct ExampleTemplateSurfaceCard: View {
                     .font(.title3.weight(.bold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.7)
 
                 Text(displaySubtitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.green.opacity(0.92))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.8)
 
                 Spacer(minLength: 0)
 

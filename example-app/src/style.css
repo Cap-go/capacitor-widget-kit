@@ -3,11 +3,14 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   touch-action: manipulation;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 body {
   overscroll-behavior: none;
+  /* Keep content clear of the status bar, the iPhone Duo cover-screen camera and side status bar,
+     and punch-hole cameras. The padding sits on body (not html) so the page background still runs
+     edge to edge under the insets. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -46,7 +49,16 @@ body {
   margin: 0 auto;
   padding: 1.25rem 0 2rem;
   display: grid;
+  /* minmax(0, 1fr) instead of the implicit auto track: otherwise the long, unwrapped JSON lines in
+     the payload panel set the track's min-content width and push the whole page wider than narrow
+     screens such as a folded cover display. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+.shell > *,
+.workspace > * {
+  min-width: 0;
 }
 
 .hero,
@@ -112,6 +124,11 @@ h2 {
 }
 
 .status-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
   padding: 1rem 1.1rem;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.05);
@@ -122,7 +139,8 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 8rem;
+  min-width: min(8rem, 100%);
+  max-width: 100%;
   margin-top: 0.15rem;
   padding: 0.55rem 0.9rem;
   border-radius: 999px;
@@ -206,7 +224,7 @@ button:disabled {
 .workspace {
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.9fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(min(320px, 100%), 0.9fr);
 }
 
 .phone-preview {
@@ -416,8 +434,11 @@ button:disabled {
 }
 
 .output-panel pre {
+  max-width: 100%;
   margin: 1rem 0 0;
   min-height: 240px;
+  /* Long payloads scroll inside the panel instead of stretching the two-column row on wide screens. */
+  max-height: min(70vh, 40rem);
   overflow: auto;
   padding: 1rem;
   border-radius: 22px;
@@ -470,11 +491,22 @@ button:disabled {
 
 @media (max-width: 900px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .status-grid {
-    grid-template-columns: 1fr;
+  .status-grid,
+  .status-grid--triple {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+
+  button:hover:not(:disabled) {
+    transform: none;
   }
 }
 

@@ -210,9 +210,12 @@ public struct CapgoTemplateSvgView<Fallback: View>: View {
     public var body: some View {
         GeometryReader { proxy in
             if let image = CapgoTemplateSvgRenderer.render(svg: svg, size: proxy.size, scale: displayScale) {
+                let label = CapgoTemplateSvgAccessibility.label(for: svg)
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: proxy.size.width, height: proxy.size.height)
+                    .accessibilityLabel(Text(label ?? ""))
+                    .accessibilityHidden(label == nil)
             } else {
                 fallback()
                     .frame(width: proxy.size.width, height: proxy.size.height)

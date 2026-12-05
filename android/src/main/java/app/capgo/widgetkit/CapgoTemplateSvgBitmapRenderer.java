@@ -2,7 +2,6 @@ package app.capgo.widgetkit;
 
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Bundle;
@@ -49,13 +48,11 @@ public final class CapgoTemplateSvgBitmapRenderer {
         final int fallbackHeightPx
     ) throws Exception {
         final Bundle options = appWidgetManager.getAppWidgetOptions(appWidgetId);
-        final boolean portrait = context.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
         final int[] size = widgetBitmapSize(
             options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) : 0,
             options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) : 0,
             options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) : 0,
             options != null ? options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) : 0,
-            portrait,
             context.getResources().getDisplayMetrics().density,
             layout.optDouble("width", 0d),
             layout.optDouble("height", 0d),
@@ -69,9 +66,12 @@ public final class CapgoTemplateSvgBitmapRenderer {
     /**
      * Computes the bitmap size for a widget from its reported option bounds (in dp).
      *
-     * <p>Android reports a widget as {@code minWidth x maxHeight} in portrait and
-     * {@code maxWidth x minHeight} in landscape. When the launcher reports nothing yet, the fallback
-     * size is used. When the template reports its own size, the result takes the template's aspect
+     * <p>The bitmap is fitted to the largest reported bounds ({@code maxWidth x maxHeight}). The
+     * min/max bounds cannot tell which size is on screen: they cover portrait and landscape, and on
+     * Android 12+ launchers they also span every display of a foldable (cover and inner), so picking
+     * one by orientation could hand the inner screen a cover-sized bitmap that the ImageView then
+     * upscales and blurs. A single bitmap sized for the largest cell is scaled down sharply on the
+     * smaller ones. When the launcher reports nothing yet, the fallback size is used. When the template reports its own size, the result takes the template's aspect
      * ratio and is the largest such size that fits the widget, so the SVG is not letterboxed twice.
      * The result is scaled down so that neither edge exceeds {@code maxEdgePx}.
      *
@@ -82,7 +82,6 @@ public final class CapgoTemplateSvgBitmapRenderer {
         final int maxWidthDp,
         final int minHeightDp,
         final int maxHeightDp,
-        final boolean portrait,
         final float density,
         final double templateWidth,
         final double templateHeight,
@@ -90,8 +89,8 @@ public final class CapgoTemplateSvgBitmapRenderer {
         final int fallbackHeightPx,
         final int maxEdgePx
     ) {
-        final int widthDp = portrait ? firstPositive(minWidthDp, maxWidthDp) : firstPositive(maxWidthDp, minWidthDp);
-        final int heightDp = portrait ? firstPositive(maxHeightDp, minHeightDp) : firstPositive(minHeightDp, maxHeightDp);
+        final int widthDp = Math.max(Math.max(0, minWidthDp), maxWidthDp);
+        final int heightDp = Math.max(Math.max(0, minHeightDp), maxHeightDp);
         final float scale = density > 0f ? density : 1f;
 
         double width = widthDp > 0 && heightDp > 0 ? widthDp * scale : fallbackWidthPx;
@@ -118,9 +117,5 @@ public final class CapgoTemplateSvgBitmapRenderer {
         }
 
         return new int[] { Math.max(1, (int) Math.round(width)), Math.max(1, (int) Math.round(height)) };
-    }
-
-    private static int firstPositive(final int preferred, final int fallback) {
-        return preferred > 0 ? preferred : Math.max(0, fallback);
     }
 }

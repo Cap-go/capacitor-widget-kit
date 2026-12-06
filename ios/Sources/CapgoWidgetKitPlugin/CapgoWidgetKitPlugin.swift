@@ -7,6 +7,7 @@ import Foundation
 
 @objc(CapgoWidgetKitPlugin)
 public class CapgoWidgetKitPlugin: CAPPlugin, CAPBridgedPlugin {
+    private let pluginVersion: String = "9.0.1"
     public let identifier = "CapgoWidgetKitPlugin"
     public let jsName = "CapgoWidgetKit"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -337,6 +338,6 @@ public class CapgoWidgetKitPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func getPluginVersion(_ call: CAPPluginCall) {
-        call.resolve(implementation.getPluginVersion())
+        call.resolve(["version": self.pluginVersion])
     }
 }

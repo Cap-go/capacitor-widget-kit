@@ -13,6 +13,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "CapgoWidgetKit")
 public class CapgoWidgetKitPlugin extends Plugin {
 
+    private final String pluginVersion = "9.0.1";
     private CapgoWidgetKit implementation;
 
     @Override
@@ -364,11 +365,9 @@ public class CapgoWidgetKitPlugin extends Plugin {
 
     @PluginMethod
     public void getPluginVersion(final PluginCall call) {
-        try {
-            call.resolve(toJsObject(implementation.getPluginVersion()));
-        } catch (JSONException exception) {
-            call.reject(exception.getMessage(), exception);
-        }
+        final JSObject result = new JSObject();
+        result.put("version", pluginVersion);
+        call.resolve(result);
     }
 
     private JSObject toJsObject(final JSONObject object) throws JSONException {

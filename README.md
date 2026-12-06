@@ -86,10 +86,10 @@ No plugin API was removed: the JavaScript API of v9 is the same as v8.
 
 ## Foldables, tablets and split screen
 
-Widget previews and hotspots size correctly on the folded cover screen and the unfolded inner screen.
+On iOS, widget previews and hotspots size correctly on the folded cover screen and the unfolded inner screen.
 
 - **iPhone Duo**: tested on the iPhone Duo simulator (iOS 27.2) on the folded cover screen, the unfolded inner screen, and through a live fold and unfold.
-- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: the example widget re-renders when the launcher reports a new widget size.
+- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: the renderer draws at the widget size the launcher reports through `AppWidgetManager`. Re-render from your `AppWidgetProvider.onAppWidgetOptionsChanged`, as the example widget does, so the bitmap follows a resize or fold. Android hosts lay out their own hotspot actions.
 
 ## Install
 

@@ -234,10 +234,4 @@ public final class CapgoWidgetKit {
         _ = kind
         #endif
     }
-
-    public func getPluginVersion() -> [String: Any] {
-        [
-            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "ios"
-        ]
-    }
 }

@@ -2,8 +2,6 @@ package app.capgo.widgetkit;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
-import android.content.pm.PackageManager;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -188,19 +186,6 @@ public class CapgoWidgetKit {
     public void reloadWidgets(final String kind) {
         notifyStoreChanged(null, kind);
         notifyWidgetBridgeChanged(null, null, kind);
-    }
-
-    public JSONObject getPluginVersion() throws JSONException {
-        String versionName = "android";
-        try {
-            final PackageManager packageManager = context.getPackageManager();
-            final PackageInfo packageInfo = packageManager.getPackageInfo(context.getPackageName(), 0);
-            versionName = packageInfo.versionName != null ? packageInfo.versionName : versionName;
-        } catch (PackageManager.NameNotFoundException ignored) {
-            // Ignore and keep the fallback.
-        }
-
-        return new JSONObject().put("version", versionName);
     }
 
     private void notifyStoreChanged(final String activityId) {

@@ -7,7 +7,7 @@ import Foundation
 
 @objc(CapgoWidgetKitPlugin)
 public class CapgoWidgetKitPlugin: CAPPlugin, CAPBridgedPlugin {
-    private let pluginVersion: String = "9.0.1"
+    private let pluginVersion: String = "9.0.3"
     public let identifier = "CapgoWidgetKitPlugin"
     public let jsName = "CapgoWidgetKit"
     public let pluginMethods: [CAPPluginMethod] = [

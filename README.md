@@ -30,7 +30,7 @@ We build, improve and fix our plugins with heavy use of AI, so issues usually ge
 
 ## Key features
 
-- **Foldable ready**: tested on iPhone Duo folded, unfolded and while folding. See [Foldables, tablets and split screen](#foldables-tablets-and-split-screen).
+- **Foldable ready**: tested on iPhone Duo. See [Foldables, tablets and split screen](#foldables-tablets-and-split-screen).
 - **SVG template widgets**: `startTemplateWidget()` and `startTemplateActivity()` store layouts for the Home Screen, Lock Screen, Dynamic Island and Android.
 - **Updates and actions**: `updateTemplateActivity()`, `endTemplateActivity()` and `performTemplateAction()` with declarative state patches and timers.
 - **Interaction events**: `listTemplateEvents()` and `acknowledgeTemplateEvents()` process widget taps in your app.
@@ -88,8 +88,8 @@ No plugin API was removed: the JavaScript API of v9 is the same as v8.
 
 Widget previews and hotspots size correctly on the folded cover screen and the unfolded inner screen.
 
-- **iPhone Duo**: tested on the folded cover screen, the unfolded inner screen, and while folding and unfolding live.
-- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: The plugin follows the live window size instead of a size cached at launch.
+- **iPhone Duo**: tested on the iPhone Duo simulator (iOS 27.2) on the folded cover screen, the unfolded inner screen, and through a live fold and unfold.
+- **Android foldables (Galaxy Z Fold, Pixel Fold), tablets and multi-window**: the example widget re-renders when the launcher reports a new widget size.
 
 ## Install
 

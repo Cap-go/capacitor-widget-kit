@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
 import app.capgo.widgetkit.CapgoTemplateActionReceiver;
@@ -28,6 +29,19 @@ public class TemplateSampleWidgetProvider extends AppWidgetProvider {
     }
 
     @Override
+    public void onAppWidgetOptionsChanged(
+        final Context context,
+        final AppWidgetManager appWidgetManager,
+        final int appWidgetId,
+        final Bundle newOptions
+    ) {
+        // Launchers report a new cell size here when the widget is resized, the device rotates,
+        // or a foldable switches between its cover and inner screens.
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions);
+        updateWidgets(context, appWidgetManager, new int[] { appWidgetId });
+    }
+
+    @Override
     public void onReceive(final Context context, final Intent intent) {
         super.onReceive(context, intent);
         if (intent != null && CapgoWidgetKitConstants.ACTION_TEMPLATE_STORE_CHANGED.equals(intent.getAction())) {
@@ -42,13 +56,12 @@ public class TemplateSampleWidgetProvider extends AppWidgetProvider {
     }
 
     private void updateWidgets(final Context context, final AppWidgetManager appWidgetManager, final int[] appWidgetIds) {
-        final RemoteViews views = buildViews(context);
         for (int appWidgetId : appWidgetIds) {
-            appWidgetManager.updateAppWidget(appWidgetId, views);
+            appWidgetManager.updateAppWidget(appWidgetId, buildViews(context, appWidgetManager, appWidgetId));
         }
     }
 
-    private RemoteViews buildViews(final Context context) {
+    private RemoteViews buildViews(final Context context, final AppWidgetManager appWidgetManager, final int appWidgetId) {
         final RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_template_sample);
         final PendingIntent openAppIntent = openAppPendingIntent(context);
         if (openAppIntent != null) {
@@ -71,7 +84,7 @@ public class TemplateSampleWidgetProvider extends AppWidgetProvider {
                 return views;
             }
 
-            renderLayout(views, context, activity, layout, openAppIntent);
+            renderLayout(views, context, appWidgetManager, appWidgetId, activity, layout, openAppIntent);
         } catch (Exception ignored) {
             renderEmptyState(views);
         }
@@ -82,6 +95,8 @@ public class TemplateSampleWidgetProvider extends AppWidgetProvider {
     private void renderLayout(
         final RemoteViews views,
         final Context context,
+        final AppWidgetManager appWidgetManager,
+        final int appWidgetId,
         final JSONObject activity,
         final JSONObject layout,
         final PendingIntent openAppIntent
@@ -89,11 +104,21 @@ public class TemplateSampleWidgetProvider extends AppWidgetProvider {
         views.setViewVisibility(R.id.widget_empty, View.GONE);
         views.setViewVisibility(R.id.widget_surface, View.VISIBLE);
         views.setViewVisibility(R.id.widget_action_row, View.VISIBLE);
+        // The whole widget already opens the app; drop the extra button so the template keeps its
+        // room on short cells such as a folded cover screen.
+        views.setViewVisibility(R.id.widget_open_app, View.GONE);
         views.setTextViewText(R.id.widget_title, layout.optString("templateId", "Template"));
         views.setTextViewText(R.id.widget_subtitle, activity.optString("status", "active") + " · rev " + activity.optInt("revision"));
 
         try {
-            final Bitmap bitmap = CapgoTemplateSvgBitmapRenderer.render(layout, PREVIEW_WIDTH_PX, PREVIEW_HEIGHT_PX);
+            final Bitmap bitmap = CapgoTemplateSvgBitmapRenderer.renderForWidget(
+                context,
+                appWidgetManager,
+                appWidgetId,
+                layout,
+                PREVIEW_WIDTH_PX,
+                PREVIEW_HEIGHT_PX
+            );
             views.setImageViewBitmap(R.id.widget_surface, bitmap);
         } catch (Exception ignored) {
             views.setImageViewResource(R.id.widget_surface, android.R.color.transparent);
@@ -124,6 +149,7 @@ public class TemplateSampleWidgetProvider extends AppWidgetProvider {
         views.setViewVisibility(R.id.widget_empty, View.VISIBLE);
         views.setViewVisibility(R.id.widget_surface, View.GONE);
         views.setViewVisibility(R.id.widget_action_row, View.GONE);
+        views.setViewVisibility(R.id.widget_open_app, View.VISIBLE);
     }
 
     private void configureHotspotButton(

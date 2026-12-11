@@ -1,0 +1,18 @@
+{
+  "selfRepo": "Cap-go/capacitor-widget-kit",
+  "selfPlugin": "@capgo/capacitor-widget-kit",
+  "peers": [
+    {
+      "peerRepo": "Cap-go/capacitor-live-activities",
+      "peerBranch": "main",
+      "peerPlugin": "@capgo/capacitor-live-activities",
+      "role": "parent",
+      "sharedScope": [
+        "iOS ActivityKit Live Activities and Dynamic Island lifecycle (start, update, end, list, state listeners)"
+      ],
+      "outOfScope": [],
+      "lastReviewedPeerSha": "a58c868be5571aa6a8c05819684395533d8cdd51",
+      "recordedAt": "2026-12-11T12:00:00.000Z"
+    }
+  ]
+}

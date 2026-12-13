@@ -339,7 +339,6 @@ The workout helper is only used there as an example template factory.
 If you only need one isolated capability from this plugin without the full feature set:
 
 - [`@capgo/capacitor-live-activities`](https://github.com/Cap-go/capacitor-live-activities) ([docs](https://capgo.app/docs/plugins/live-activities/)) — Focused alternative if you only need iOS ActivityKit Live Activities & Dynamic Island start, update, and end lifecycle (`areActivitiesSupported`, start/update/end/list). Focused exclusively on iOS Live Activities & Dynamic Island with a JSON layout system, App Group image helpers (`saveImage`/`cleanupImages`), and native multi-step countdown timer sequences (`startTimerSequence`), without Home Screen widget setup.
-
 <!-- capgo-related-plugins:end -->
 
 ## API

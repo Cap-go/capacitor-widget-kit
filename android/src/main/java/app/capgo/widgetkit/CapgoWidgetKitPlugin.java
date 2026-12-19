@@ -13,7 +13,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "CapgoWidgetKit")
 public class CapgoWidgetKitPlugin extends Plugin {
 
-    private final String pluginVersion = "9.0.4";
+    private final String pluginVersion = "9.0.5";
     private CapgoWidgetKit implementation;
 
     @Override
